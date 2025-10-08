@@ -8,276 +8,285 @@
 {% block content %}
   {% include 'navbar.html' %}
 
-  {# ===== CSS kecil untuk modal flip (CSS-only) ===== #}
-  <style>
-    /* dasar modal */
-    .bb-modal{ position:fixed; inset:0; display:none; }
-    .bb-modal:target{ display:block; }
-    .bb-overlay{ position:absolute; inset:0; background:rgba(0,0,0,.5); }
-
-    /* container untuk memberi depth 3D */
-    .bb-flip{ position:relative; z-index:1; perspective:1500px; }
-
-    /* kartu yang nge-flip */
-    .bb-card{
-      position: relative;
-      max-width: 56rem;
-      width: calc(100% - 2rem);
-      margin: 2.5rem auto;
-      border-radius: 1rem;
-      background: rgba(255,255,255,.9);
-      -webkit-backdrop-filter: saturate(140%) blur(6px);
-      backdrop-filter: saturate(140%) blur(6px);
-      border: 1px solid #e9d5ff;
-      box-shadow: 0 20px 40px -24px rgba(124,58,237,.35),
-                  0 6px 16px -10px rgba(124,58,237,.18);
-      padding: 1.5rem;
-
-      /* efek flip */
-      transform-style: preserve-3d;
-      transform: rotateY(90deg);
-      opacity: 0;
-      transition: transform .6s ease, opacity .6s ease;
-    }
-    /* saat :target aktif -> kebuka */
-    .bb-modal:target .bb-card{
-      transform: rotateY(0deg);
-      opacity: 1;
-    }
-
-    .bb-close{
-      position:absolute; top:.5rem; right:.5rem;
-      width:2rem; height:2rem; border-radius:9999px;
-      background:#fff; display:flex; align-items:center; justify-content:center;
-      border:1px solid rgba(0,0,0,.08);
-    }
-
-    /* fallback clamp kalau plugin tailwind belum aktif */
-    .line-clamp-2{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-    .line-clamp-3{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-
-    @media (prefers-reduced-motion: reduce){
-      .bb-card{ transition:none!important; transform:none!important; opacity:1!important; }
-    }
-  </style>
-
   <div class="bg-floating-blobs w-full pt-20 min-h-screen">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
-      {# ===================== HOME SECTION ===================== #}
-      {% if is_home %}
-      <section id="home" class="mb-12">
-        <!-- Welcome -->
-        <div class="flex items-start justify-between gap-4 mb-6">
-          <div>
-            <h1 class="text-3xl font-bold text-gray-900 mb-1">
-              Welcome, <span class="text-purple-600">{{ user.username }}</span>!
-            </h1>
-            <p class="text-gray-600">Your next winning goal starts with the perfect gear</p>
-          </div>
-          <div class="hidden sm:block text-sm text-gray-500">Last login: {{ last_login }}</div>
+      <!-- Header -->
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-900 mb-1">
+            Welcome, <span class="text-purple-600">{{ user.username }}</span>!
+          </h1>
+          <p class="text-gray-600">Your next winning goal starts with the perfect gear</p>
         </div>
-
-        <!-- Search -->
-        <form method="get" action="" class="mb-6">
-          <div class="glass rounded-2xl border border-purple-100 p-3 shadow-card flex items-center gap-3">
-            <svg class="w-5 h-5 text-purple-500" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M21 21l-4.3-4.3m1.8-5.2a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
-            <input type="text" name="q" value="{{ query }}" placeholder="Search products..."
-                   class="w-full bg-transparent focus:outline-none placeholder-gray-400">
-            <button class="px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">
-              Search
-            </button>
-          </div>
-        </form>
-
-        <!-- Hero -->
-        <div class="rounded-2xl overflow-hidden shadow-card mb-8"
-             style="background:linear-gradient(135deg,#f5e8ff,#dbeafe 55%,#ffd1e6);">
-          <div class="p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
-            <div class="flex-1">
-              <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">The Beautiful Game, Perfected</h2>
-              <p class="text-gray-700 mb-4">Find your matchday edge here.</p>
-              <a href="#all" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">Explore All Products →</a>
-            </div>
-            <img src="{% static 'image/no-name.JPG' %}" class="w-40 h-40 object-cover rounded-xl ring-4 ring-white/60 shadow-md" alt="promo">
-          </div>
+        <div class="flex gap-2">
+          <button onclick="showProductModal({mode:'create'})"
+                  class="px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">
+            + Create Product by AJAX
+          </button>
+          <button id="refreshProducts"
+                  class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50">
+            Refresh
+          </button>
         </div>
+      </div>
 
-        <!-- Most Popular -->
-        <div class="mb-4 flex items-center justify-between">
-          <h3 class="text-xl font-bold text-gray-900">Most Popular</h3>
-          <a href="?filter=all" class="text-sm text-purple-600 hover:underline">See all</a>
-        </div>
+      <!-- Loading -->
+      <div id="loading" class="glass rounded-2xl border border-purple-100 p-12 text-center">
+        <svg class="animate-spin h-8 w-8 text-purple-600 inline-block" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <p class="text-gray-600 mt-3">Loading products...</p>
+      </div>
 
-        {% if popular_list %}
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {% for product in popular_list %}
-              {% include 'card_product.html' with product=product %}
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="glass rounded-2xl border border-purple-100 p-6 shadow-card text-gray-600">
-            No popular products yet.
-          </div>
-        {% endif %}
-      </section>
-      {% endif %}
-      {# =================== END HOME =================== #}
+      <!-- Error -->
+      <div id="error" class="hidden"></div>
 
-      <!-- ===================== ALL PRODUCTS ===================== -->
-      <section id="all">
-        <div class="mb-6 flex items-center justify-between">
-          <h3 class="text-xl font-bold text-gray-900">
-            {% if query %}Search Results{% elif filter_type == 'my' %}My Products{% elif selected_category %}Category: {{ selected_category }}{% else %}All Products{% endif %}
-          </h3>
+      <!-- Empty -->
+      <div id="empty" class="hidden glass rounded-2xl border border-purple-100 p-12 text-center">
+        <img src="{% static 'image/no-name.JPG' %}" class="w-24 h-24 mx-auto mb-4 object-contain" alt="No products">
+        <h3 class="text-lg font-semibold text-gray-900 mb-2">No Products yet</h3>
+        <p class="text-gray-500 mb-6">Be the first to add a product to the shop.</p>
+        <button onclick="showProductModal({mode:'create'})"
+                class="px-5 py-3 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">
+          Create Product
+        </button>
+      </div>
 
-          {% if user.is_authenticated %}
-            <a href="{% url 'main:create_product' %}" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">
-              + Create Product
-            </a>
-          {% endif %}
-        </div>
-
-        {% if not product_list %}
-          <div class="glass rounded-2xl border border-purple-100 p-12 text-center shadow-card">
-            <img src="{% static 'image/no-name.JPG' %}" alt="No product" class="w-32 h-32 mx-auto mb-5 object-contain">
-            <h3 class="text-xl font-semibold text-gray-900 mb-2">No Products yet</h3>
-            <p class="text-gray-500 mb-6">Be the first to add a product to the shop.</p>
-            {% if user.is_authenticated %}
-              <a href="{% url 'main:create_product' %}" class="px-5 py-3 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">
-                Create Product
-              </a>
-            {% else %}
-              <a href="{% url 'main:login_user' %}" class="px-5 py-3 rounded-lg bg-gray-900 text-white font-semibold hover:opacity-90">
-                Login to Create
-              </a>
-            {% endif %}
-          </div>
-        {% else %}
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-            {% for product in product_list %}
-              {% include 'card_product.html' with product=product %}
-            {% endfor %}
-          </div>
-        {% endif %}
-      </section>
-
-      {# ============== MODALS (Detail & Edit) – FLIP CSS-ONLY ============== #}
-      {% for p in product_list %}
-        <!-- DETAIL -->
-        <div id="p{{ p.id }}-detail" class="bb-modal">
-          <a href="#" class="bb-overlay" aria-label="Close"></a>
-          <div class="bb-flip">
-            <div class="bb-card p-6 sm:p-8">
-              <a href="#" class="bb-close" aria-label="Close">✕</a>
-
-              <div class="grid md:grid-cols-2 gap-6">
-                <div class="space-y-3">
-                  <div class="rounded-xl overflow-hidden border">
-                    {% if p.thumbnail %}
-                      <img src="{{ p.thumbnail }}" alt="{{ p.name }}" class="w-full h-64 object-cover">
-                    {% else %}
-                      <img src="{% static 'image/no-name.JPG' %}" alt="Product" class="w-full h-64 object-contain p-6">
-                    {% endif %}
-                  </div>
-                  <div class="text-sm text-gray-600">
-                    <div><span class="font-medium">Author:</span> {{ p.user.get_full_name|default:p.user.username }}</div>
-                    <div><span class="font-medium">Views:</span> {{ p.views }}</div>
-                    <div><span class="font-medium">Created:</span> {{ p.created_at|date:"M j, Y" }}</div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 class="text-2xl font-bold text-gray-900 mb-2">{{ p.name }}</h3>
-                  <p class="text-gray-700 leading-relaxed mb-4">{{ p.description|default:"—" }}</p>
-
-                  <div class="flex items-center gap-2 text-sm text-gray-700 mb-4">
-                    <span class="px-2 py-0.5 rounded bg-gray-100">{{ p.size|default:"-" }}</span>
-                    <span class="px-2 py-0.5 rounded bg-gray-100">{{ p.category|default:"Uncategorized" }}</span>
-                  </div>
-
-                  {% if p.color_list %}
-                    <div class="mt-2 flex items-center gap-2">
-                      {% for c in p.color_list %}
-                        {% if c %}<span class="w-4 h-4 rounded-full border" style="background: {{ c }}"></span>{% endif %}
-                      {% endfor %}
-                    </div>
-                  {% endif %}
-
-                  <div class="mt-6 flex items-center gap-3">
-                    <a href="#" class="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50">Close</a>
-                    {% if p.can_edit %}
-                      <a href="#p{{ p.id }}-edit" class="px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">Edit</a>
-                    {% endif %}
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </div>
-
-        {% if p.can_edit %}
-        <!-- EDIT -->
-        <div id="p{{ p.id }}-edit" class="bb-modal">
-          {# overlay balik ke detail supaya transisi tetap flip enak #}
-          <a href="#p{{ p.id }}-detail" class="bb-overlay" aria-label="Back"></a>
-          <div class="bb-flip">
-            <div class="bb-card p-6 sm:p-8">
-              <a href="#p{{ p.id }}-detail" class="bb-close" aria-label="Back">✕</a>
-
-              <div class="grid md:grid-cols-2 gap-6">
-                <!-- Preview -->
-                <div class="space-y-3">
-                  <div class="rounded-xl overflow-hidden border">
-                    {% if p.thumbnail %}
-                      <img src="{{ p.thumbnail }}" alt="{{ p.name }}" class="w-full h-56 object-cover">
-                    {% else %}
-                      <img src="{% static 'image/no-name.JPG' %}" alt="Product" class="w-full h-56 object-contain p-6">
-                    {% endif %}
-                  </div>
-                  <div class="text-sm text-gray-600">
-                    <div><span class="font-medium">Author:</span> {{ p.user.get_full_name|default:p.user.username }}</div>
-                    <div><span class="font-medium">Views:</span> {{ p.views }}</div>
-                    <div><span class="font-medium">Created:</span> {{ p.created_at|date:"M j, Y" }}</div>
-                  </div>
-                </div>
-
-                <!-- Form -->
-                <div class="form-style">
-                  <h3 class="text-xl font-bold text-gray-900 mb-3">Edit Product</h3>
-                  <form method="post" action="{% url 'main:edit_product' p.id %}" enctype="multipart/form-data" class="space-y-4">
-                    {% csrf_token %}
-                    {{ p.edit_form.as_p }}
-
-                    <div class="flex justify-end gap-3 pt-3">
-                      <a href="#p{{ p.id }}-detail" class="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50">Back</a>
-                      <button type="submit" class="px-5 py-2 rounded-lg bg-purple-600 text-white font-semibold hover:bg-purple-700">
-                        Save Changes
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </div>
-        {% endif %}
-      {% endfor %}
-
-      {# opsional: tekan ESC untuk nutup #}
-      <script>
-        (function(){
-          const closeHash = () => {
-            if (location.hash) history.pushState("", document.title, window.location.pathname + window.location.search);
-          };
-          window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHash(); });
-        })();
-      </script>
-
+      <!-- Grid -->
+      <div id="grid" class="hidden"></div>
     </div>
   </div>
+
+  <!-- AJAX script -->
+  <script>
+  /* ====== CONFIG ====== */
+  const PRODUCT_PAGE_URL_TPL = "{% url 'main:show_product' 0 %}".replace("0", "{id}");
+
+  const PRODUCTS_API            = "{% url 'main:products_json' %}";
+  const PRODUCT_DETAIL_API_TPL  = "{% url 'main:product_json_by_id' 0 %}".replace("0", "{id}");
+  const ADD_PRODUCT_API         = "{% url 'main:add_product_ajax' %}";
+  const EDIT_PRODUCT_API_TPL    = "{% url 'main:edit_product_ajax' 0 %}".replace("0", "{id}");
+  const DELETE_PRODUCT_API_TPL  = "{% url 'main:delete_product_ajax' 0 %}".replace("0", "{id}");
+  const CURRENT_USER_ID         = Number("{{ user.id|default_if_none:'0' }}");
+
+  /* ====== HELPERS ====== */
+  function getCookie(name) {
+    const v = `; ${document.cookie}`.split(`; ${name}=`);
+    if (v.length === 2) return v.pop().split(';').shift();
+  }
+  const CSRF = getCookie('csrftoken');
+
+  function safeHTML(str) {
+    return DOMPurify.sanitize(String(str || ''), {ALLOWED_ATTR: ['src','alt','class','href','style']});
+  }
+
+  /* ====== DOM ====== */
+  const loadingEl = document.getElementById('loading') || null;
+  const errorEl   = document.getElementById('error') || null;
+  const emptyEl   = document.getElementById('empty') || null;
+  const gridEl    = document.getElementById('grid') || null;
+
+  function showState({loading=false, error=false, empty=false, grid=false}) {
+    if (loadingEl) loadingEl.classList.toggle('hidden', !loading);
+    if (errorEl)   errorEl.classList.toggle('hidden', !error);
+    if (emptyEl)   emptyEl.classList.toggle('hidden', !empty);
+    if (gridEl)    gridEl.classList.toggle('hidden', !grid);
+    if (grid && gridEl) gridEl.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5';
+  }
+
+  /* ====== CARD ====== */
+  function buildProductCard(item){
+    const article = document.createElement('article');
+    article.className = 'card-product bg-white rounded-lg border border-purple-100 shadow-sm overflow-hidden flex flex-col h-full cursor-pointer';
+    article.setAttribute('data-id', item.id);
+
+    const title = safeHTML(item.name);
+    const desc  = safeHTML(item.description).slice(0,240);
+    const thumb = item.thumbnail
+      ? `<img src="${safeHTML(item.thumbnail)}" class="w-full h-48 object-cover" alt="${title}">`
+      : `<div class="w-full h-48 bg-gray-100 flex items-center justify-center">No Image</div>`;
+    const formattedDate = new Date(item.created_at).toLocaleDateString('en-US', {year:'numeric', month:'short', day:'numeric'});
+    const canEdit = Number(CURRENT_USER_ID) === Number(item.user_id);
+
+    // size badge (jika ada)
+    const sizeBadge = item.size ? `<span class="px-2 py-0.5 text-xs rounded bg-gray-100">${safeHTML(item.size)}</span>` : '';
+
+    // color dots (parse , atau ; )
+    let colorDots = '';
+    if (item.color) {
+      const colors = String(item.color).split(/[,;]+/).map(s => s.trim()).filter(Boolean).slice(0,6);
+      if (colors.length) {
+        colorDots = `
+          <div class="flex items-center gap-1.5">
+            ${colors.map(c => `<span class="w-3.5 h-3.5 rounded-full border" style="background:${safeHTML(c)}"></span>`).join('')}
+          </div>`;
+      }
+    }
+
+    const editBtnHtml = canEdit ? `<button data-id="${item.id}" class="btn-edit text-sm px-3 py-1 border rounded">Edit</button>` : '';
+    const deleteBtnHtml = canEdit ? `<button data-id="${item.id}" class="btn-delete text-sm px-3 py-1 border border-red-200 text-red-600 rounded">Delete</button>` : '';
+
+    article.innerHTML = `
+      <div class="overflow-hidden">${thumb}</div>
+      <div class="p-4 flex flex-col flex-1">
+        <h3 class="font-semibold text-gray-900 mb-1 line-clamp-2">${title}</h3>
+        <p class="text-sm text-gray-600 mb-3 line-clamp-3">${desc}</p>
+
+        <div class="flex items-center justify-between text-xs text-gray-600 mb-3">
+          <div class="flex items-center gap-2">
+            ${sizeBadge}
+            ${colorDots}
+          </div>
+          <div>${formattedDate}</div>
+        </div>
+
+        <div class="mt-auto flex items-center justify-end gap-2">
+          ${editBtnHtml}
+          ${deleteBtnHtml}
+        </div>
+      </div>
+    `;
+
+    // klik kartu → fetch detail → buka modal
+    article.addEventListener('click', async () => {
+      try{
+        const res = await fetch(PRODUCT_DETAIL_API_TPL.replace('{id}', item.id), { headers:{'Accept':'application/json'} });
+        if(!res.ok) throw new Error('Failed to fetch detail');
+        const data = await res.json();
+        showProductDetailModal(data);
+      } catch(err){
+        console.error(err);
+        showToast('Error', 'Failed to load product detail.', 'error');
+      }
+    });
+
+    return article;
+  }
+
+  /* ====== FETCH & RENDER ====== */
+  let productsData = [];
+
+  async function fetchProducts(){
+    try {
+      showState({loading:true});
+
+      // rakit URL: /api/products/?<query string yang ada sekarang>
+      const url = new URL(PRODUCTS_API, window.location.origin);
+      // copy semua querystring saat ini (filter=my, category=..., q=...)
+      const params = new URLSearchParams(window.location.search);
+      params.forEach((v, k) => url.searchParams.set(k, v));
+
+      const res = await fetch(url.toString(), {headers:{'Accept':'application/json'}});
+      if (!res.ok) throw new Error('Network error');
+      const data = await res.json();
+      productsData = data || [];
+      if (productsData.length === 0) {
+        gridEl.innerHTML = '';
+        showState({empty:true});
+        return;
+      }
+      gridEl.innerHTML = '';
+      productsData.forEach(p => gridEl.appendChild(buildProductCard(p)));
+      attachCardListeners();
+      showState({grid:true});
+    } catch(err) {
+      console.error(err);
+      if (errorEl) errorEl.innerHTML = `<div class="glass p-6 rounded-lg text-red-700">Failed to load products.</div>`;
+      showState({error:true});
+    }
+  }
+
+  /* ====== Card actions: edit / delete ====== */
+  function attachCardListeners(){
+    document.querySelectorAll('.btn-edit').forEach(btn=>{
+      btn.onclick = async (e) => {
+        e.stopPropagation(); // cegah buka modal detail
+        const id = btn.getAttribute('data-id');
+        const res = await fetch(PRODUCT_DETAIL_API_TPL.replace("{id}", id), {headers:{'Accept':'application/json'}});
+        if (!res.ok) return showToast('Error', 'Failed to fetch product.', 'error');
+        const data = await res.json();
+        showProductModal({mode:'edit', data}); // modal form edit
+      };
+    });
+
+    document.querySelectorAll('.btn-delete').forEach(btn=>{
+      btn.onclick = async (e) => {
+        e.stopPropagation(); // cegah buka modal detail
+        const id = btn.getAttribute('data-id');
+        if (!confirm('Hapus produk ini?')) return;
+        try {
+          const res = await fetch(DELETE_PRODUCT_API_TPL.replace("{id}", id), {
+            method: 'POST',
+            headers: {'X-CSRFToken': CSRF, 'Accept': 'application/json'},
+          });
+          if (!res.ok) throw new Error(await res.text() || 'Delete failed');
+          showToast('Deleted', 'Product deleted', 'success');
+          fetchProducts();
+        } catch(err) {
+          console.error(err);
+          showToast('Error', String(err), 'error');
+        }
+      };
+    });
+  }
+
+  /* ====== Submit listener dari modal (Create/Edit) ====== */
+  document.addEventListener('productFormSubmitted', async () => {
+    const form = document.getElementById('productForm');
+    const formData = new FormData(form);
+    const id = formData.get('product_id');
+    try {
+      let url = ADD_PRODUCT_API;
+      if (id) url = EDIT_PRODUCT_API_TPL.replace('{id}', id);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {'X-CSRFToken': CSRF, 'Accept':'application/json'},
+        body: formData
+      });
+
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || 'Failed');
+      }
+
+      await res.json();
+      hideProductModal();
+      showToast(id ? 'Product updated' : 'Product created', '', 'success');
+      fetchProducts();
+    } catch(err) {
+      console.error(err);
+      showToast('Error', String(err), 'error');
+    }
+  });
+
+  /* ====== Intercept link ?filter / ?category → SPA feel ====== */
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    if (!a) return;
+
+    const href = a.getAttribute('href');
+    if (!href || !href.startsWith('?')) return;
+
+    e.preventDefault();
+    const newUrl = `${window.location.pathname}${href}`;
+    history.pushState({}, '', newUrl);
+    fetchProducts();
+  });
+
+  // back/forward
+  window.addEventListener('popstate', () => fetchProducts());
+
+  /* ====== Refresh button ====== */
+  const refreshBtn = document.getElementById('refreshProducts');
+  if (refreshBtn) refreshBtn.addEventListener('click', () => {
+    fetchProducts();
+    showToast('Refreshing', 'Fetching latest products...', 'normal', 1000);
+  });
+
+  /* ====== Init ====== */
+  document.addEventListener('DOMContentLoaded', fetchProducts);
+  </script>
 {% endblock content %}

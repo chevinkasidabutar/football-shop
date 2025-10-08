@@ -1,29 +1,16 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.core import serializers
 from django.urls import reverse
 from django.contrib import messages
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-import datetime
-from django.db.models import Q
-from main.forms import ProductForm
-from main.models import Product
-from django.db.models import Q
-from django.db.models import F
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
-from django.contrib.auth import logout
-# Baris 'from django import template' telah dihapus
-from .models import Product
-from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
+from django.utils.html import strip_tags
 from django.db.models import Q
 
-# main/views.py
-from django.contrib.auth.decorators import login_required
-from django.db.models import Q
-from django.shortcuts import render, get_object_or_404, redirect
+import datetime
 
 from .models import Product
 from .forms import ProductForm
@@ -44,21 +31,13 @@ def show_main(request):
         qs = qs.filter(Q(name__icontains=q) | Q(description__icontains=q))
 
     product_list = list(qs)
-
     for p in product_list:
         p.can_edit = (p.user_id == request.user.id)
         if p.can_edit:
             p.edit_form = ProductForm(instance=p)
-        p.color_list = [c.strip() for c in (p.color or "").replace(";", ",").split(",") if c.strip()]
 
     popular_list = list(Product.objects.select_related("user").order_by("-views", "-created_at")[:2])
     categories = list(Product.objects.order_by().values_list("category", flat=True).distinct())
-
-    prev_next_map = {}
-    for i, p in enumerate(product_list):
-        prev_id = product_list[i - 1].id if i > 0 else None
-        next_id = product_list[i + 1].id if i < len(product_list) - 1 else None
-        prev_next_map[p.id] = {"prev": prev_id, "next": next_id}
 
     context = {
         "is_home": is_home,
@@ -69,27 +48,29 @@ def show_main(request):
         "popular_list": popular_list,
         "product_list": product_list,
         "last_login": request.user.last_login,
-        "prev_next_map": prev_next_map,
         "fixed_name": "Chevinka Queen Cilia Sidabutar",
         "npm": "2406437376",
         "kelas": "PBP F",
     }
     return render(request, "main.html", context)
 
-
 def logout_user(request):
     logout(request)
+    messages.success(request, "You have logged out successfully.")
     resp = redirect("main:login_user")
     resp.delete_cookie("last_login")
     return resp
+
 
 def register(request):
     if request.method == "POST":
         form = UserCreationForm(request.POST)
         if form.is_valid():
             form.save()
-            messages.success(request, "Account created. You can log in.")
+            messages.success(request, "Account created! You can now log in.")
             return redirect("main:login_user")
+        else:
+            messages.error(request, "Please correct the errors below.")
     else:
         form = UserCreationForm()
     return render(request, "register.html", {"form": form})
@@ -100,9 +81,12 @@ def login_user(request):
         if form.is_valid():
             user = form.get_user()
             login(request, user)
+            messages.success(request, f"Welcome back, {user.username}!")
             response = HttpResponseRedirect(reverse("main:show_main"))
             response.set_cookie('last_login', str(datetime.datetime.now()))
             return response
+        else:
+            messages.error(request, "Invalid username or password.")
     else:
         form = AuthenticationForm(request)
     return render(request, 'login.html', {'form': form})
@@ -133,9 +117,8 @@ def edit_product(request, id):
 @login_required(login_url='/login/')
 def delete_product(request, id):
     product = get_object_or_404(Product, pk=id)
-
     if request.method == "POST":
-        product.delete() 
+        product.delete()
         messages.success(request, "Produk berhasil dihapus.")
         return redirect('main:show_main')
     return render(request, "confirm_delete.html", {'product': product})
@@ -143,12 +126,164 @@ def delete_product(request, id):
 @login_required(login_url='/login/')
 def show_product(request, id):
     product = get_object_or_404(Product, pk=id)
-    # asumsi kamu punya method ini di model:
     if hasattr(product, "increment_views"):
         product.increment_views()
     return render(request, "products_detail.html", {'product': product})
 
+# ===== AJAX JSON LIST/DETAIL =====
+def show_products_json(request):
+    # ambil query params
+    q = (request.GET.get('q') or '').strip()
+    filter_type = (request.GET.get('filter') or 'all').strip()
+    category = (request.GET.get('category') or '').strip()
 
+    qs = Product.objects.select_related('user').order_by('-created_at')
+
+    # filter: my products
+    if filter_type == 'my':
+        if request.user.is_authenticated:
+            qs = qs.filter(user=request.user)
+        else:
+            qs = qs.none()  # tidak login → kosong
+
+    # filter: category
+    if category:
+        qs = qs.filter(category=category)
+
+    # filter: search
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(description__icontains=q))
+
+    data = []
+    for p in qs:
+        data.append({
+            'id': p.id,
+            'name': p.name,
+            'price': p.price,
+            'description': p.description,
+            'thumbnail': p.thumbnail,
+            'category': p.category,
+            'is_featured': p.is_featured,
+            'stock': p.stock,
+            'sold_count': p.sold_count,
+            'size': p.size,            
+            'color': p.color,           
+            'created_at': p.created_at.isoformat() if p.created_at else None,
+            'user_id': p.user_id,
+            'user_username': p.user.username if p.user else None,
+            'views': p.views,
+        })
+    return JsonResponse(data, safe=False)
+
+def show_product_json_by_id(request, product_id):
+    try:
+        p = Product.objects.get(pk=product_id)
+    except Product.DoesNotExist:
+        return JsonResponse({'detail':'Not found'}, status=404)
+    data = {
+        'id': p.id,
+        'name': p.name,
+        'price': p.price,
+        'description': p.description,
+        'thumbnail': p.thumbnail,
+        'category': p.category,
+        'is_featured': p.is_featured,
+        'stock': p.stock,
+        'sold_count': p.sold_count,
+        'created_at': p.created_at.isoformat() if p.created_at else None,
+        'user_id': p.user_id,
+        'user_username': p.user.username if p.user else None,
+        'views': p.views,
+    }
+    return JsonResponse(data)
+
+# ===== AJAX CREATE/EDIT/DELETE =====
+@login_required
+@require_POST
+def add_product_ajax(request):
+    # sanitize inputs
+    from django.utils.html import strip_tags
+
+    raw_name = request.POST.get('name', '')
+    name = strip_tags(raw_name).strip()  # hilangkan tag berbahaya, simpan teksnya
+    description = strip_tags(request.POST.get('description', '')).strip()
+
+    try:
+        price = int(request.POST.get('price') or 0)
+    except ValueError:
+        price = 0
+
+    category = strip_tags(request.POST.get('category', '')).strip()
+    thumbnail = request.POST.get('thumbnail', '') or ''
+    is_featured = request.POST.get('is_featured') in ('on', 'true', '1', 'True')
+
+    # optional fields you use in modal:
+    size = strip_tags(request.POST.get('size', '')).strip()
+    color = strip_tags(request.POST.get('color', '')).strip()
+
+    try:
+        stock = int(request.POST.get('stock') or 0)
+    except ValueError:
+        stock = 0
+    if not name:
+        name = "Untitled Product"
+
+    p = Product.objects.create(
+        user=request.user,
+        name=name,
+        price=price,
+        description=description,
+        thumbnail=thumbnail,
+        category=category,
+        is_featured=is_featured,
+        stock=stock,
+        size=size or "",    
+        color=color or "",  
+    )
+    return JsonResponse({'status': 'created', 'id': p.id}, status=201)
+
+@login_required
+@require_POST
+def edit_product_ajax(request, id):
+    product = get_object_or_404(Product, pk=id)
+    if product.user_id != request.user.id:
+        return HttpResponseForbidden("Not allowed")
+
+    name = strip_tags(request.POST.get('name','')).strip()
+    description = strip_tags(request.POST.get('description','')).strip()
+    try:
+        price = int(request.POST.get('price') or product.price)
+    except ValueError:
+        price = product.price
+    category = strip_tags(request.POST.get('category','')).strip()
+    thumbnail = request.POST.get('thumbnail','') or product.thumbnail
+    is_featured = request.POST.get('is_featured') in ('on','true','1','True')
+    try:
+        stock = int(request.POST.get('stock') or product.stock)
+    except ValueError:
+        stock = product.stock
+
+    if name:
+        product.name = name
+    product.price = price
+    product.description = description
+    product.category = category
+    product.thumbnail = thumbnail
+    product.is_featured = is_featured
+    product.stock = stock
+    product.save()
+    return JsonResponse({'status':'updated','id': product.id})
+
+@login_required
+@require_POST
+def delete_product_ajax(request, id):
+    product = get_object_or_404(Product, pk=id)
+    if product.user_id != request.user.id:
+        return HttpResponseForbidden("Not allowed")
+    product.delete()
+    return JsonResponse({'status':'deleted','id': id})
+
+# ===== Legacy XML/JSON (optional) =====
 def show_xml(request):
     product_list = Product.objects.all()
     xml_data = serializers.serialize("xml", product_list)

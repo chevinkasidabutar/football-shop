@@ -13,40 +13,52 @@
       <!-- Desktop Nav -->
       <div class="hidden md:flex items-center gap-2">
 
-        <!-- HOME -->
+        {# HOME aktif jika default: filter_type == 'all' dan tidak ada query & category #}
         <a id="nav-home-link"
-           href="{% if is_home %}#home{% else %}{% url 'main:show_main' %}{% endif %}"
+           href="{% url 'main:show_main' %}"
            class="px-3.5 py-2 rounded-full font-medium
-                  {% if is_home %} bg-purple-100 text-purple-700 shadow-sm
-                  {% else %} bg-gray-100 text-gray-700 hover:bg-purple-50 {% endif %}">
+             {% if filter_type == 'all' and not query and not selected_category %}
+               bg-purple-100 text-purple-700 shadow-sm
+             {% else %}
+               bg-gray-100 text-gray-700 hover:bg-purple-50
+             {% endif %}">
           Home
         </a>
 
-        <!-- ALL -->
+        {# ALL PRODUCTS aktif jika filter_type == 'all' dan (ada query ATAU ada selected_category) #}
         <a id="nav-all-link"
-           href="{% if is_home %}#all{% else %}?filter=all{% endif %}"
+           href="?filter=all"
            class="px-3.5 py-2 rounded-full font-medium
-                  {% if filter_type == 'all' and not selected_category and not query and not is_home %}
-                    bg-purple-100 text-purple-700 shadow-sm
-                  {% else %} bg-gray-100 text-gray-700 hover:bg-purple-50 {% endif %}">
+             {% if filter_type == 'all' and query %}
+               bg-purple-100 text-purple-700 shadow-sm
+             {% elif filter_type == 'all' and selected_category %}
+               bg-purple-100 text-purple-700 shadow-sm
+             {% else %}
+               bg-gray-100 text-gray-700 hover:bg-purple-50
+             {% endif %}">
           All Products
         </a>
 
-        <!-- MY PRODUCTS -->
+        {# MY PRODUCTS aktif jika filter_type == 'my' #}
         <a href="?filter=my"
            class="px-3.5 py-2 rounded-full font-medium
-                  {% if filter_type == 'my' %}
-                    bg-purple-100 text-purple-700 shadow-sm
-                  {% else %}
-                    bg-gray-100 text-gray-700 hover:bg-purple-50
-                  {% endif %}">
+             {% if filter_type == 'my' %}
+               bg-purple-100 text-purple-700 shadow-sm
+             {% else %}
+               bg-gray-100 text-gray-700 hover:bg-purple-50
+             {% endif %}">
           My Products
         </a>
 
-        <!-- Category dropdown -->
+        <!-- Category dropdown (aktif bila ada selected_category) -->
         <div class="relative">
           <button id="category-btn"
-                  class="px-3.5 py-2 rounded-full font-medium bg-gray-100 text-gray-700 hover:bg-purple-50 flex items-center gap-1">
+                  class="px-3.5 py-2 rounded-full font-medium flex items-center gap-1
+                    {% if selected_category %}
+                      bg-purple-100 text-purple-700 shadow-sm
+                    {% else %}
+                      bg-gray-100 text-gray-700 hover:bg-purple-50
+                    {% endif %}">
             Category
             <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z" clip-rule="evenodd"/></svg>
           </button>
@@ -55,7 +67,8 @@
             {% if categories %}
               {% for cat in categories %}
                 <a href="?category={{ cat }}"
-                   class="block px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-purple-50">
+                   class="block px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-purple-50
+                     {% if selected_category == cat %} bg-purple-100 text-purple-700 {% endif %}">
                   {{ cat }}
                 </a>
               {% endfor %}
@@ -66,10 +79,10 @@
         </div>
 
         {% if user.is_authenticated %}
-          <a href="{% url 'main:create_product' %}"
+          <button onclick="showProductModal({mode:'create'})"
              class="ml-1 px-3.5 py-2 rounded-full font-semibold bg-purple-500/90 text-white hover:bg-purple-600 shadow-sm">
             + Create Product
-          </a>
+          </button>
         {% endif %}
       </div>
 
@@ -78,7 +91,7 @@
         {% if user.is_authenticated %}
           <div class="text-right leading-tight">
             <p class="text-sm font-semibold text-gray-900">{{ user.username }}</p>
-            <p class="text-xs text-gray-500">{{ npm }} - {{ class }}</p>
+            <p class="text-xs text-gray-500">{{ npm }} - {{ kelas }}</p>
           </div>
           <a href="{% url 'main:logout_user' %}" class="text-rose-500 font-medium hover:underline">Logout</a>
         {% else %}
@@ -102,11 +115,10 @@
   <!-- Mobile Menu -->
   <div id="mobile-menu" class="hidden md:hidden border-t border-purple-100 bg-white">
     <div class="px-4 py-3 space-y-2">
-      <a href="{% if is_home %}#home{% else %}{% url 'main:show_main' %}{% endif %}" class="block px-2 py-2 rounded-lg font-medium text-gray-700 hover:bg-purple-50">Home</a>
-      <a href="{% if is_home %}#all{% else %}?filter=all{% endif %}"  class="block px-2 py-2 rounded-lg font-medium text-gray-700 hover:bg-purple-50">All Products</a>
+      <a href="{% url 'main:show_main' %}" class="block px-2 py-2 rounded-lg font-medium text-gray-700 hover:bg-purple-50">Home</a>
+      <a href="?filter=all" class="block px-2 py-2 rounded-lg font-medium text-gray-700 hover:bg-purple-50">All Products</a>
       <a href="?filter=my" class="block px-2 py-2 rounded-lg font-medium text-gray-700 hover:bg-purple-50">My Products</a>
 
-      <!-- Mobile Category accordion -->
       <button id="m-cat-toggle"
               class="w-full text-left px-2 py-2 rounded-lg font-medium text-gray-700 hover:bg-purple-50 flex items-center justify-between">
         Category
@@ -114,7 +126,9 @@
       </button>
       <div id="m-cat-panel" class="hidden pl-2 space-y-1">
         {% for cat in categories %}
-          <a href="?category={{ cat }}" class="block px-2 py-2 rounded-md text-sm text-gray-700 hover:bg-purple-50">
+          <a href="?category={{ cat }}"
+             class="block px-2 py-2 rounded-md text-sm text-gray-700 hover:bg-purple-50
+               {% if selected_category == cat %} bg-purple-100 text-purple-700 {% endif %}">
             {{ cat }}
           </a>
         {% endfor %}
@@ -124,7 +138,7 @@
       </div>
 
       {% if user.is_authenticated %}
-        <a href="{% url 'main:create_product' %}" class="block px-2 py-2 rounded-lg font-medium text-purple-600 hover:bg-purple-50">+ Create Product</a>
+        <button onclick="showProductModal({mode:'create'})" class="block w-full text-left px-2 py-2 rounded-lg font-medium text-purple-600 hover:bg-purple-50">+ Create Product</button>
         <a href="{% url 'main:logout_user' %}" class="block px-2 py-2 rounded-lg font-medium text-rose-500 hover:bg-rose-50">Logout</a>
       {% else %}
         <a href="{% url 'main:login_user' %}" class="block px-2 py-2 rounded-lg font-medium text-purple-600 hover:bg-purple-50">Login</a>
@@ -158,7 +172,7 @@
   const mPanel  = document.getElementById('m-cat-panel');
   mToggle?.addEventListener('click', () => mPanel?.classList.toggle('hidden'));
 
-  // Scroll: brand ke tengah + glow
+  // Scroll effect for brand
   const brand = document.getElementById('brand-logo');
   window.addEventListener('scroll', () => {
     if (window.scrollY > 56) {

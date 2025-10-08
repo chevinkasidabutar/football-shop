@@ -1,0 +1,159 @@
+<!-- templates/modal_product.html -->
+<!-- Create / Edit Product Modal -->
+<div id="productCrudModal" class="hidden fixed inset-0 z-50 w-full flex items-center justify-center bg-gray-900/50">
+  <!-- backdrop/overlay buat klik di luar utk close -->
+  <div class="absolute inset-0" onclick="hideProductModal()" aria-hidden="true"></div>
+
+  <div id="productCrudModalContent"
+       class="relative bg-white rounded-lg shadow-lg w-11/12 md:w-3/4 lg:w-2/5 max-h-[90vh] overflow-auto transform transition-all opacity-0 scale-95 p-5">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <h3 id="modalTitle" class="text-xl font-semibold text-gray-900">Create Product</h3>
+        <p id="modalSubtitle" class="text-sm text-gray-500">Add new product</p>
+      </div>
+      <button onclick="hideProductModal()" class="text-gray-600 hover:text-gray-900" aria-label="Close">✕</button>
+    </div>
+
+    <div class="form-style">
+      <form id="productForm">
+        <input type="hidden" id="productId" name="product_id" value="">
+
+        <div class="mb-3">
+          <label for="p_name" class="block text-sm font-medium text-gray-700">Name</label>
+          <input name="name" id="p_name" required placeholder="Product name"
+                 class="mt-1 block w-full border rounded-md p-2" />
+        </div>
+
+        <div class="mb-3">
+          <label for="p_price" class="block text-sm font-medium text-gray-700">Price</label>
+          <input name="price" id="p_price" type="number" min="0" required placeholder="0"
+                 class="mt-1 block w-full border rounded-md p-2" />
+        </div>
+
+        <div class="mb-3">
+          <label for="p_description" class="block text-sm font-medium text-gray-700">Description</label>
+          <textarea name="description" id="p_description" rows="4" placeholder="Write a short description..."
+                    class="mt-1 block w-full border rounded-md p-2"></textarea>
+        </div>
+
+        <div class="mb-3">
+          <label for="p_thumbnail" class="block text-sm font-medium text-gray-700">Thumbnail URL</label>
+          <input name="thumbnail" id="p_thumbnail" type="url" placeholder="https://example.com/image.jpg"
+                 class="mt-1 block w-full border rounded-md p-2" />
+        </div>
+
+        <div class="mb-3">
+          <label for="p_category" class="block text-sm font-medium text-gray-700">Category</label>
+          <input name="category" id="p_category" placeholder="e.g. Jersey, Boots, Accessory"
+                 class="mt-1 block w-full border rounded-md p-2" />
+        </div>
+
+        <div class="mb-3">
+          <label for="p_stock" class="block text-sm font-medium text-gray-700">Stock</label>
+          <input name="stock" id="p_stock" type="number" min="0" placeholder="0"
+                 class="mt-1 block w-full border rounded-md p-2" />
+        </div>
+
+        <!-- NEW: Size & Color (agar sesuai kartu/grid-mu) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="mb-3">
+            <label for="p_size" class="block text-sm font-medium text-gray-700">Size</label>
+            <select name="size" id="p_size" class="mt-1 block w-full border rounded-md p-2">
+              <option value="">(None)</option>
+              <option value="S">S</option>
+              <option value="M">M</option>
+              <option value="L">L</option>
+              <option value="XL">XL</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label for="p_color" class="block text-sm font-medium text-gray-700">Color(s)</label>
+            <input name="color" id="p_color" placeholder="e.g. #000000, #ff0000 or black, red"
+                   class="mt-1 block w-full border rounded-md p-2" />
+            <p class="text-xs text-gray-500 mt-1">Pisahkan dengan koma/semicolon untuk multi warna</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 mb-3">
+          <input type="checkbox" id="p_is_featured" name="is_featured" class="w-4 h-4" />
+          <label for="p_is_featured" class="text-sm text-gray-700">Featured</label>
+        </div>
+
+        <div class="flex justify-end gap-3 mt-4">
+          <button type="button" onclick="hideProductModal()" class="px-4 py-2 border rounded-md">Cancel</button>
+          <button type="submit" id="productSubmitBtn" class="px-4 py-2 bg-purple-600 text-white rounded-md">Save</button>
+        </div>
+      </form>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  function showProductModal({ mode = 'create', data = null } = {}) {
+    const modal   = document.getElementById('productCrudModal');
+    const content = document.getElementById('productCrudModalContent');
+    const title   = document.getElementById('modalTitle');
+    const submit  = document.getElementById('productSubmitBtn');
+    const form    = document.getElementById('productForm');
+
+    // reset form
+    form.reset();
+    document.getElementById('productId').value = '';
+
+    if (mode === 'create') {
+      title.textContent = 'Create Product';
+      submit.textContent = 'Publish Product';
+    } else {
+      title.textContent = 'Edit Product';
+      submit.textContent = 'Save Changes';
+      if (data) {
+        document.getElementById('productId').value      = data.id || '';
+        document.getElementById('p_name').value         = data.name || '';
+        document.getElementById('p_price').value        = data.price ?? 0;
+        document.getElementById('p_description').value  = data.description || '';
+        document.getElementById('p_thumbnail').value    = data.thumbnail || '';
+        document.getElementById('p_category').value     = data.category || '';
+        document.getElementById('p_stock').value        = data.stock ?? 0;
+        document.getElementById('p_is_featured').checked = !!data.is_featured;
+        // NEW: prefill size & color
+        document.getElementById('p_size').value         = data.size || '';
+        document.getElementById('p_color').value        = data.color || '';
+      }
+    }
+
+    // tampilkan modal
+    modal.classList.remove('hidden');
+    setTimeout(() => {
+      content.classList.remove('opacity-0','scale-95');
+      content.classList.add('opacity-100','scale-100');
+    }, 40);
+  }
+
+  function hideProductModal() {
+    const modal   = document.getElementById('productCrudModal');
+    const content = document.getElementById('productCrudModalContent');
+    content.classList.remove('opacity-100','scale-100');
+    content.classList.add('opacity-0','scale-95');
+    setTimeout(() => modal.classList.add('hidden'), 160);
+  }
+
+  // ESC untuk close
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideProductModal();
+  });
+
+  // forward submit ke listener global (di main.html)
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('productForm');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      // biar aman, trim name (tetap akan difallback Untitled di backend jika kosong setelah strip_tags)
+      const nameInput = document.getElementById('p_name');
+      if (nameInput) nameInput.value = (nameInput.value || '').trim();
+
+      document.dispatchEvent(new CustomEvent('productFormSubmitted'));
+    });
+  });
+</script>

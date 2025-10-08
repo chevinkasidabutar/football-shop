@@ -6,17 +6,48 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 
+  <!-- Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 
+  <!-- DOMPurify for XSS defense-in-depth -->
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.5/dist/purify.min.js"></script>
+
+  <!-- Tailwind -->
   <script src="https://cdn.tailwindcss.com"></script>
 
+  <!-- Global CSS -->
   <link rel="stylesheet" href="{% static 'css/global.css' %}">
+
+  <style>
+    .line-clamp-2 { display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; -webkit-line-clamp:2; }
+    .line-clamp-3 { display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; -webkit-line-clamp:3; }
+  </style>
 </head>
+
 <body class="antialiased text-gray-900">
-  {% block content %}{% endblock content %}
+  {% block content %}{% endblock %}
+
+  {% include 'toast.html' %}
+  {% include 'modal_product.html' %}
+  {% include 'modal_product_detail.html' %}
+
+  <!-- ================= TOAST for Django messages ================= -->
+  {% if messages %}
+  <script>
+  document.addEventListener("DOMContentLoaded", function(){
+    {% for message in messages %}
+      // Tentukan tipe toast dari message.tags (success, error, info)
+      let type = "normal";
+      if ("{{ message.tags }}" === "success") type = "success";
+      else if ("{{ message.tags }}" === "error") type = "error";
+
+      showToast("{{ message.tags|capfirst }}",
+                "{{ message|escapejs }}",
+                type,
+                3500);
+    {% endfor %}
+  });
+  </script>
+  {% endif %}
 </body>
 </html>
-<style>
-  .line-clamp-2 { display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; -webkit-line-clamp:2; }
-  .line-clamp-3 { display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden; -webkit-line-clamp:3; }
-</style>
