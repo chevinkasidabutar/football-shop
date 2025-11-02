@@ -267,3 +267,105 @@ TUGAS 5
         11. Saya membuat halaman login dan register dengan desain sederhana namun menarik.
         12. Saya memastikan keamanan, responsivitas, dan konsistensi desain aplikasi.
         13. Saya menjalankan server dan menguji seluruh fitur sesuai checklist.
+
+TUGAS 6
+
+    ### 1. Apa perbedaan antara synchronous request dan asynchronous request?
+
+    Synchronous Request:
+    - Berjalan secara berurutan dan blocking
+    - Browser harus menunggu response sebelum melanjutkan eksekusi kode
+    - Menyebabkan halaman refresh setiap kali request dibuat
+    - User harus menunggu sampai seluruh proses selesai
+
+    Asynchronous Request:
+    - Berjalan secara parallel dan non-blocking
+    - Browser dapat melanjutkan eksekusi kode lain selama menunggu response
+    - Tidak menyebabkan refresh halaman
+    - User dapat tetap berinteraksi dengan halaman selama request diproses
+
+    ### 2. Bagaimana AJAX bekerja di Django (alur request–response)?
+
+    1. Client-side (Browser):
+    - JavaScript membuat XMLHttpRequest/Fetch API call
+    - Request dikirim ke URL Django yang ditentukan
+    - Data dapat dikirim dalam format JSON/FormData
+
+    2. Server-side (Django):
+    - View menerima request AJAX
+    - Memproses data yang diterima
+    - Mengembalikan JsonResponse
+    - Dapat mengirim berbagai jenis data (success/error messages, data objects)
+
+    3. Client-side (Callback):
+    - JavaScript menerima response
+    - Mengupdate UI secara dinamis berdasarkan response
+    - Menampilkan success/error messages
+
+    ### 3. Apa keuntungan menggunakan AJAX dibandingkan render biasa di Django?
+
+    1. Better User Experience:
+    - Tidak ada page refresh yang mengganggu
+    - Updating content secara dinamis
+    - Interaksi yang lebih smooth dan responsif
+
+    2. Efisiensi:
+    - Mengurangi beban server karena hanya data yang diperlukan yang dikirim
+    - Mengurangi bandwidth usage
+    - Faster response times
+
+    3. Interaktivitas:
+    - Real-time updates tanpa reload
+    - Instant feedback ke user
+    - Dynamic form validation
+
+    ### 4. Bagaimana cara memastikan keamanan saat menggunakan AJAX untuk fitur Login dan Register di Django?
+
+    1. CSRF Protection:
+    ```javascript
+    // Mengambil CSRF token dari cookie
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    // Menambahkan ke headers
+    headers: {
+        'X-CSRFToken': csrftoken
+    }
+    ```
+
+    2. Input Validation:
+    - Client-side validation dengan JavaScript
+    - Server-side validation di Django views
+    - Sanitasi input untuk mencegah XSS
+
+    3. Secure Session Handling:
+    - Menggunakan HTTPS
+    - Proper session management
+    - Secure cookie settings
+
+    4. Authentication Checks:
+    - Decorator @login_required untuk views
+    - Checking user authentication status
+    - Rate limiting untuk prevent brute force
+
+    ### 5. Bagaimana AJAX mempengaruhi pengalaman pengguna (User Experience) pada website?
+
+    1. Improved Responsiveness:
+    - Instant feedback tanpa page reload
+    - Smooth transitions dan updates
+    - Reduced waiting time
+
+    2. Better Interactivity:
+    - Dynamic content updates
+    - Real-time validation
+    - Immediate error/success feedback
+
+    3. Enhanced Performance:
+    - Reduced server load
+    - Faster response times
+    - Efficient data transfer
+
+    4. Modern UI/UX Features:
+    - Loading indicators
+    - Toast notifications
+    - Dynamic form handling
+    - Smooth animations

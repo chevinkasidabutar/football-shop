@@ -273,6 +273,34 @@
     e.preventDefault();
     const newUrl = `${window.location.pathname}${href}`;
     history.pushState({}, '', newUrl);
+    if (window.updateActiveNavPills) window.updateActiveNavPills();
+      // intercept klik link yang hanya mengubah query (? ... )
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (!a) return;
+
+  const href = a.getAttribute('href');
+  if (!href || !href.startsWith('?')) return;
+
+  e.preventDefault();
+  const newUrl = `${window.location.pathname}${href}`;
+  history.pushState({}, '', newUrl);
+
+  // >>> TAMBAHKAN BARIS INI <<<
+  if (window.updateActiveNavPills) window.updateActiveNavPills();
+
+  fetchProducts();
+});
+
+// saat user back/forward
+window.addEventListener('popstate', () => {
+  // >>> TAMBAHKAN BARIS INI <<<
+  if (window.updateActiveNavPills) window.updateActiveNavPills();
+
+  fetchProducts();
+});
+
+
     fetchProducts();
   });
 
