@@ -22,4 +22,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include(('main.urls', 'main'), namespace='main')),
     path('xml/', show_xml, name='show_xml'),
+    path('auth/', include('authentication.urls'))
 ]

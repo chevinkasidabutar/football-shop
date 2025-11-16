@@ -4,7 +4,7 @@ from .views import (
     register, login_user, logout_user,
     show_json, show_xml_by_id, show_json_by_id,
     show_products_json, show_product_json_by_id,
-    add_product_ajax, edit_product_ajax, delete_product_ajax,
+    add_product_ajax, edit_product_ajax, delete_product_ajax,proxy_image, create_product_flutter, edit_product_flutter
 )
 
 app_name = 'main'
@@ -34,4 +34,8 @@ urlpatterns = [
     path('api/products/add/', add_product_ajax, name='add_product_ajax'),
     path('api/products/<int:id>/edit/', edit_product_ajax, name='edit_product_ajax'),
     path('api/products/<int:id>/delete/', delete_product_ajax, name='delete_product_ajax'),
+    path('proxy-image/', proxy_image, name='proxy_image'),
+    path('create-flutter/', create_product_flutter, name='create_product_flutter'),
+    path('edit-flutter/<int:id>/', edit_product_flutter, name='edit_product_flutter'),
+
 ]
